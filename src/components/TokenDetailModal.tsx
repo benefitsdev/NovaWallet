@@ -56,7 +56,10 @@ export const TokenDetailModal: React.FC<TokenDetailModalProps> = ({
 
   const series = useMemo(() => {
     if (token.chartSeries?.[timeframe]) return token.chartSeries[timeframe];
-    const p = token.priceUsd || 1;
+    if (token.priceUsd <= 0) {
+      return [0, 0, 0, 0, 0, 0, 0];
+    }
+    const p = token.priceUsd;
     const multipliers =
       timeframe === '1D'
         ? [0.985, 0.982, 0.991, 0.988, 0.996, 1.004, 0.997, 1.0]
@@ -66,12 +69,19 @@ export const TokenDetailModal: React.FC<TokenDetailModalProps> = ({
     return multipliers.map((m) => p * m);
   }, [token, timeframe]);
 
-  const { svgPath, minVal, maxVal, ticks } = useMemo(() => {
+  const { svgPath, ticks } = useMemo(() => {
     const min = Math.min(...series);
     const max = Math.max(...series);
-    const span = max - min || max * 0.05 || 1;
     const width = 300;
     const height = 110;
+    if (max === 0 && min === 0) {
+      const midY = (height / 2).toFixed(1);
+      return {
+        svgPath: `M 0,${midY} L ${width},${midY}`,
+        ticks: [0, 0, 0, 0],
+      };
+    }
+    const span = max - min || max * 0.05 || 1;
     const pts = series.map((v, i) => {
       const x = (i / Math.max(1, series.length - 1)) * width;
       const y = height - ((v - min) / span) * (height - 16) - 8;
@@ -79,7 +89,7 @@ export const TokenDetailModal: React.FC<TokenDetailModalProps> = ({
     });
     const path = `M ${pts.join(' L ')}`;
     const t = [max, min + span * 0.66, min + span * 0.33, min];
-    return { svgPath: path, minVal: min, maxVal: max, ticks: t };
+    return { svgPath: path, ticks: t };
   }, [series]);
 
   const filteredHistory = useMemo(() => {
@@ -240,7 +250,9 @@ export const TokenDetailModal: React.FC<TokenDetailModalProps> = ({
               </div>
               <div className="flex flex-col justify-between text-[11px] text-slate-400 tabular-nums py-1 text-right">
                 {ticks.map((v, idx) => (
-                  <span key={idx}>{v >= 1 ? v.toFixed(2) : v.toFixed(4)}</span>
+                  <span key={idx}>
+                    {token.priceUsd === 0 ? '$0' : formatPrice(v)}
+                  </span>
                 ))}
               </div>
             </div>

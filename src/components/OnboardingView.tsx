@@ -43,7 +43,7 @@ interface OnboardingViewProps {
   onToast: (msg: string) => void;
 }
 
-const DEMO_SUBSTRATE_ADDR = '1ChFWeNRLarAPRCTM3bfJmncvS24h33SS9yqjuWz7jX7iTVZ';
+const DEMO_SUBSTRATE_ADDR = '15oF4uVJwmo4TdGW7VfQxNLavjCXviqxT9S1MgbjMNHr6Sp5';
 const DEMO_EVM_ADDR = ethers.getAddress('0x7aa98aeb3afacf1e895d4ed5412c7ac6afe0fb00');
 
 export const OnboardingView: React.FC<OnboardingViewProps> = ({
@@ -497,7 +497,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
 
                 <button
                   onClick={() => {
-                    navigator.clipboard?.writeText(createdResult.mnemonic);
+                    navigator.clipboard?.writeText(createdResult.mnemonic).catch(() => {});
                     onToast('Recovery phrase copied');
                   }}
                   className="w-full py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-xs font-semibold text-[#38BDF8] flex items-center justify-center gap-1.5"

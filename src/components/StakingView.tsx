@@ -12,6 +12,7 @@ interface StakingViewProps {
   tokens: NovaToken[];
   stakingOptions: StakingOption[];
   hideBalances: boolean;
+  watchOnly?: boolean;
   onStakeTokens: (stakingId: string, amount: number) => void;
   onOpenWalletSwitcher: () => void;
 }
@@ -20,6 +21,7 @@ export const StakingView: React.FC<StakingViewProps> = ({
   tokens,
   stakingOptions,
   hideBalances,
+  watchOnly = false,
   onStakeTokens,
   onOpenWalletSwitcher,
 }) => {
@@ -203,41 +205,67 @@ export const StakingView: React.FC<StakingViewProps> = ({
               </button>
             </div>
 
-            <div className="bg-[#181B26] border border-white/10 rounded-2xl p-3.5 space-y-2">
-              <div className="flex justify-between text-xs text-slate-400">
-                <span>Amount to bond</span>
-                <span className="tabular-nums">
-                  Available: {formatTokenAmount(getAvailable(selectedOption))}{' '}
-                  {selectedOption.symbol}
-                </span>
-              </div>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={stakeAmount}
-                onChange={(e) => setStakeAmount(e.target.value)}
-                placeholder={`Min ${selectedOption.minStake} ${selectedOption.symbol}`}
-                className="w-full bg-transparent text-xl font-bold text-white placeholder-slate-600 focus:outline-none tabular-nums"
-              />
-            </div>
+            {(() => {
+              const available = getAvailable(selectedOption);
+              const parsed = parseFloat(stakeAmount) || 0;
+              const belowMin = parsed > 0 && parsed < selectedOption.minStake;
+              const exceeds = parsed > available;
+              const canBond = !watchOnly && parsed >= selectedOption.minStake && !exceeds;
+              const ctaText = watchOnly
+                ? 'Watch-only wallet cannot sign'
+                : parsed <= 0
+                ? 'Enter stake amount'
+                : belowMin
+                ? `Minimum ${selectedOption.minStake} ${selectedOption.symbol}`
+                : exceeds
+                ? 'Insufficient available balance'
+                : 'Bond & Start Staking';
 
-            <button
-              disabled={
-                !(parseFloat(stakeAmount) > 0) ||
-                parseFloat(stakeAmount) > getAvailable(selectedOption)
-              }
-              onClick={() => {
-                const amt = parseFloat(stakeAmount);
-                if (amt > 0) {
-                  onStakeTokens(selectedOption.id, amt);
-                  setSelectedOption(null);
-                }
-              }}
-              className="w-full h-[50px] bg-[#1B76FF] disabled:bg-[#1A1D28] disabled:text-slate-500 hover:bg-[#1563DB] text-white font-semibold rounded-2xl text-sm transition-colors"
-            >
-              Bond &amp; Start Staking
-            </button>
+              return (
+                <>
+                  <div className="bg-[#181B26] border border-white/10 rounded-2xl p-3.5 space-y-2">
+                    <div className="flex justify-between text-xs text-slate-400">
+                      <span>Amount to bond</span>
+                      <button
+                        type="button"
+                        onClick={() => setStakeAmount(available > 0 ? available.toString() : '0')}
+                        className="tabular-nums hover:text-white"
+                      >
+                        Available: {formatTokenAmount(available)} {selectedOption.symbol}
+                      </button>
+                    </div>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={stakeAmount}
+                      onChange={(e) => setStakeAmount(e.target.value)}
+                      placeholder={`Min ${selectedOption.minStake} ${selectedOption.symbol}`}
+                      className="w-full bg-transparent text-xl font-bold text-white placeholder-slate-600 focus:outline-none tabular-nums"
+                    />
+                  </div>
+
+                  {belowMin && (
+                    <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-400/20 rounded-xl px-3 py-2">
+                      Minimum required bond is {selectedOption.minStake} {selectedOption.symbol}.
+                    </div>
+                  )}
+
+                  <button
+                    disabled={!canBond}
+                    onClick={() => {
+                      if (canBond) {
+                        onStakeTokens(selectedOption.id, parsed);
+                        setSelectedOption(null);
+                      }
+                    }}
+                    className="w-full h-[50px] bg-[#1B76FF] disabled:bg-[#1A1D28] disabled:text-slate-500 hover:bg-[#1563DB] text-white font-semibold rounded-2xl text-sm transition-colors"
+                  >
+                    {ctaText}
+                  </button>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

@@ -47,6 +47,8 @@ export interface NovaSettingsState {
 interface SettingsViewProps {
   wallet: NovaWalletProfile;
   settings: NovaSettingsState;
+  customRpcs: Record<string, string>;
+  onUpdateCustomRpcs: (patch: Record<string, string>) => void;
   onUpdateSettings: (patch: Partial<NovaSettingsState>) => void;
   onOpenWalletSwitcher: () => void;
   onOpenWalletConnect: () => void;
@@ -57,6 +59,8 @@ interface SettingsViewProps {
 export const SettingsView: React.FC<SettingsViewProps> = ({
   wallet,
   settings,
+  customRpcs,
+  onUpdateCustomRpcs,
   onUpdateSettings,
   onOpenWalletSwitcher,
   onOpenWalletConnect,
@@ -64,8 +68,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onToast,
 }) => {
   const [showNetworksModal, setShowNetworksModal] = useState(false);
+  const [showCustomRpcModal, setShowCustomRpcModal] = useState(false);
   const [showBackupModal, setShowBackupModal] = useState(false);
   const [copiedSecret, setCopiedSecret] = useState(false);
+  const [selectedRpcNetId, setSelectedRpcNetId] = useState('polkadot');
+  const [customRpcUrlInput, setCustomRpcUrlInput] = useState('');
 
   const secret = decodeVaultBlob(wallet.encryptedMnemonic);
 
@@ -147,6 +154,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="flex items-center gap-3">
               <Network className="w-[18px] h-[18px] text-[#1B76FF]" />
               <span className="text-[14px] font-medium text-white">Networks</span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-500" />
+          </button>
+          <button
+            onClick={() => setShowCustomRpcModal(true)}
+            className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-white/[0.03]"
+          >
+            <div className="flex items-center gap-3">
+              <Code2 className="w-[18px] h-[18px] text-[#1B76FF]" />
+              <span className="text-[14px] font-medium text-white">Custom RPC Endpoints</span>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-500" />
           </button>
@@ -446,6 +463,74 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
+      {/* Custom RPC Modal */}
+      {showCustomRpcModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-md bg-[#11131B] border border-white/10 rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
+              <h3 className="text-base font-bold text-white">Custom RPC Endpoints</h3>
+              <button
+                onClick={() => setShowCustomRpcModal(false)}
+                className="text-slate-400 hover:text-white p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 overflow-y-auto flex-1 pr-1">
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Connect directly to your preferred mainnet WebSocket (WSS) or HTTP RPC node for live on-chain balances and extrinsics.
+              </p>
+
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Select Network</label>
+                <select
+                  value={selectedRpcNetId}
+                  onChange={(e) => {
+                    setSelectedRpcNetId(e.target.value);
+                    setCustomRpcUrlInput(customRpcs[e.target.value] || '');
+                  }}
+                  className="w-full bg-[#181B26] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#1B76FF]"
+                >
+                  {NOVA_NETWORKS.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.name} ({n.nativeSymbol})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Custom RPC URL (wss:// or https://)</label>
+                <input
+                  type="text"
+                  value={customRpcUrlInput}
+                  onChange={(e) => setCustomRpcUrlInput(e.target.value)}
+                  placeholder="e.g. wss://rpc.polkadot.io"
+                  className="w-full bg-[#181B26] border border-white/10 focus:border-[#1B76FF] rounded-xl px-3.5 py-2.5 text-xs font-mono text-white placeholder-slate-500 focus:outline-none"
+                />
+              </div>
+
+              <button
+                onClick={() => {
+                  const updated = { ...customRpcs };
+                  if (!customRpcUrlInput.trim()) {
+                    delete updated[selectedRpcNetId];
+                  } else {
+                    updated[selectedRpcNetId] = customRpcUrlInput.trim();
+                  }
+                  onUpdateCustomRpcs(updated);
+                  onToast(`Updated RPC for ${selectedRpcNetId}`);
+                }}
+                className="w-full h-[46px] bg-[#1B76FF] hover:bg-[#1563DB] text-white font-semibold rounded-xl text-sm transition-colors"
+              >
+                Save Custom Endpoint
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Backup Recovery Modal */}
       {showBackupModal && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -475,7 +560,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   onClick={() => {
                     if (!secret) return;
-                    navigator.clipboard?.writeText(secret);
+                    navigator.clipboard?.writeText(secret).catch(() => {});
                     setCopiedSecret(true);
                     onToast('Recovery phrase copied');
                     setTimeout(() => setCopiedSecret(false), 1800);

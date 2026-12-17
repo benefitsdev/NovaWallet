@@ -31,6 +31,7 @@ import {
   formatAddressForChain,
   truncateAddress,
 } from './crypto/novaKeyring';
+import { fetchLiveEvmBalance, fetchLiveSubstrateBalance } from './crypto/mainnetProvider';
 import { OnboardingView } from './components/OnboardingView';
 import { AssetsView } from './components/AssetsView';
 import { VoteView } from './components/VoteView';
@@ -63,6 +64,7 @@ const STORAGE_KEYS = {
   STAKING: 'nova_staking_v1',
   SETTINGS: 'nova_settings_v1',
   AUTO_ADD: 'nova_auto_add_v1',
+  CUSTOM_RPCS: 'nova_custom_rpcs_v1',
 };
 
 const DEFAULT_SETTINGS: NovaSettingsState = {
@@ -111,6 +113,9 @@ export const App: React.FC = () => {
   const [autoAddNonZero, setAutoAddNonZero] = useState<boolean>(() =>
     loadJson<boolean>(STORAGE_KEYS.AUTO_ADD, true)
   );
+  const [customRpcs, setCustomRpcs] = useState<Record<string, string>>(() =>
+    loadJson<Record<string, string>>(STORAGE_KEYS.CUSTOM_RPCS, {})
+  );
 
   const [hasOnboarded, setHasOnboarded] = useState<boolean>(
     () => localStorage.getItem(STORAGE_KEYS.ONBOARDED) === 'true'
@@ -135,9 +140,87 @@ export const App: React.FC = () => {
 
   const [toast, setToast] = useState<string | null>(null);
   const [copiedRailAddr, setCopiedRailAddr] = useState<string | null>(null);
+  const [isSyncingMainnet, setIsSyncingMainnet] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
+  };
+
+  const handleSyncMainnet = async () => {
+    if (!activeWallet) return;
+    setIsSyncingMainnet(true);
+    showToast('Connecting to live mainnet RPC endpoints...');
+    try {
+      const subPub = activeWallet.substratePublicKeyHex;
+      const evmAddr = activeWallet.evmAddress;
+
+      let kusamaRes = { nativeBalance: 0 };
+      let polkadotRes = { nativeBalance: 0 };
+      let hydraRes = { nativeBalance: 0 };
+      let ethRes = { nativeBalance: 0 };
+      let baseRes = { nativeBalance: 0 };
+
+      if (subPub) {
+        [kusamaRes, polkadotRes, hydraRes] = await Promise.all([
+          fetchLiveSubstrateBalance('kusama', subPub, customRpcs),
+          fetchLiveSubstrateBalance('polkadot', subPub, customRpcs),
+          fetchLiveSubstrateBalance('hydration', subPub, customRpcs),
+        ]);
+      }
+      if (evmAddr) {
+        [ethRes, baseRes] = await Promise.all([
+          fetchLiveEvmBalance('ethereum', evmAddr, customRpcs),
+          fetchLiveEvmBalance('base', evmAddr, customRpcs),
+        ]);
+      }
+
+      setTokens((prev) =>
+        prev.map((t) => {
+          if (t.symbol === 'KSM') {
+            return {
+              ...t,
+              holdings: t.holdings.map((h) =>
+                h.networkId === 'kusama' ? { ...h, balance: kusamaRes.nativeBalance || h.balance } : h
+              ),
+            };
+          }
+          if (t.symbol === 'DOT') {
+            return {
+              ...t,
+              holdings: t.holdings.map((h) =>
+                h.networkId === 'polkadot' ? { ...h, balance: polkadotRes.nativeBalance || h.balance } : h
+              ),
+            };
+          }
+          if (t.symbol === 'HDX') {
+            return {
+              ...t,
+              holdings: t.holdings.map((h) =>
+                h.networkId === 'hydration' ? { ...h, balance: hydraRes.nativeBalance || h.balance } : h
+              ),
+            };
+          }
+          if (t.symbol === 'ETH') {
+            return {
+              ...t,
+              holdings: t.holdings.map((h) =>
+                h.networkId === 'ethereum'
+                  ? { ...h, balance: ethRes.nativeBalance || h.balance }
+                  : h.networkId === 'base'
+                  ? { ...h, balance: baseRes.nativeBalance || h.balance }
+                  : h
+              ),
+            };
+          }
+          return t;
+        })
+      );
+      showToast('Live mainnet balances synchronized successfully');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Mainnet sync encountered an error');
+    } finally {
+      setIsSyncingMainnet(false);
+    }
   };
 
   useEffect(() => {
@@ -188,10 +271,29 @@ export const App: React.FC = () => {
     localStorage.setItem(STORAGE_KEYS.AUTO_ADD, JSON.stringify(autoAddNonZero));
   }, [autoAddNonZero]);
 
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.CUSTOM_RPCS, JSON.stringify(customRpcs));
+  }, [customRpcs]);
+
   const activeWallet = useMemo(
     () => wallets.find((w) => w.id === activeWalletId) || wallets[0] || null,
     [wallets, activeWalletId]
   );
+
+  useEffect(() => {
+    if (activeWallet) {
+      if (activeWallet.id === 'wallet-bot-default') {
+        setTokens(loadJson<NovaToken[]>(STORAGE_KEYS.TOKENS, INITIAL_TOKENS));
+      } else {
+        setTokens((prev) =>
+          prev.map((t) => ({
+            ...t,
+            holdings: t.holdings.map((h) => ({ ...h, balance: 0, locked: 0 })),
+          }))
+        );
+      }
+    }
+  }, [activeWalletId]);
 
   const detailToken = useMemo(
     () => tokens.find((t) => t.symbol === detailTokenSymbol) || null,
@@ -269,7 +371,7 @@ export const App: React.FC = () => {
             ...tok,
             holdings: updatedHoldings.map((h) =>
               h.networkId === originNetworkId
-                ? { ...h, balance: Math.max(0, Number((h.balance - fee).toFixed(8))) }
+                ? { ...h, balance: Math.max(h.locked, Number((h.balance - fee).toFixed(8))) }
                 : h
             ),
           };
@@ -658,6 +760,8 @@ export const App: React.FC = () => {
               onOpenTokenDetail={(tok) => setDetailTokenSymbol(tok.symbol)}
               onOpenManageTokens={() => setShowManageTokens(true)}
               onOpenHalvingLearnMore={() => setUtilityMode('halving')}
+              onSyncMainnet={handleSyncMainnet}
+              isSyncingMainnet={isSyncingMainnet}
             />
           )}
 
@@ -665,6 +769,7 @@ export const App: React.FC = () => {
             <VoteView
               tokens={tokens}
               referenda={referenda}
+              watchOnly={activeWallet.watchOnly}
               onVoteReferendum={handleVoteReferendum}
               onOpenWalletSwitcher={() => setShowWalletSwitcher(true)}
             />
@@ -683,6 +788,7 @@ export const App: React.FC = () => {
               tokens={tokens}
               stakingOptions={stakingOptions}
               hideBalances={hideBalances}
+              watchOnly={activeWallet.watchOnly}
               onStakeTokens={handleStakeTokens}
               onOpenWalletSwitcher={() => setShowWalletSwitcher(true)}
             />
@@ -692,6 +798,8 @@ export const App: React.FC = () => {
             <SettingsView
               wallet={activeWallet}
               settings={settings}
+              customRpcs={customRpcs}
+              onUpdateCustomRpcs={(patch) => setCustomRpcs(patch)}
               onUpdateSettings={(patch) =>
                 setSettings((prev) => ({ ...prev, ...patch }))
               }
@@ -732,19 +840,22 @@ export const App: React.FC = () => {
                     <div className="min-w-0">
                       <div className="text-[11px] text-slate-400">{row.label}</div>
                       <div className="text-xs font-mono text-slate-200 truncate">
-                        {truncateAddress(row.addr, 7, 5)}
+                        {row.addr.includes('unavailable')
+                          ? 'Not linked'
+                          : truncateAddress(row.addr, 7, 5)}
                       </div>
                     </div>
                   </div>
                   <button
+                    disabled={!row.addr || row.addr.includes('unavailable')}
                     onClick={() => {
                       if (!row.addr || row.addr.includes('unavailable')) return;
-                      navigator.clipboard?.writeText(row.addr);
+                      navigator.clipboard?.writeText(row.addr).catch(() => {});
                       setCopiedRailAddr(row.netId);
                       showToast(`${row.label} copied`);
                       setTimeout(() => setCopiedRailAddr(null), 1600);
                     }}
-                    className="p-1.5 text-slate-400 hover:text-white"
+                    className="p-1.5 text-slate-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
                   >
                     {copiedRailAddr === row.netId ? (
                       <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -942,6 +1053,7 @@ export const App: React.FC = () => {
         <SwapModal
           tokens={tokens}
           initialPaySymbol={swapInitialSymbol || undefined}
+          watchOnly={activeWallet.watchOnly}
           onSwap={handleSwap}
           onClose={() => setSwapInitialSymbol(null)}
         />
@@ -951,6 +1063,7 @@ export const App: React.FC = () => {
         <UtilityActionModal
           mode={utilityMode}
           tokens={tokens}
+          watchOnly={activeWallet.watchOnly}
           onClose={() => setUtilityMode(null)}
           onSimulateBuy={handleSimulateBuy}
           onCreateGift={handleCreateGift}

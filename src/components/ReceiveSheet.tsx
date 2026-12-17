@@ -44,8 +44,11 @@ export const ReceiveSheet: React.FC<ReceiveSheetProps> = ({
     ? formatAddressForChain(wallet, selectedNetwork.type, selectedNetwork.ss58Prefix)
     : '';
 
+  const hasValidAddress =
+    Boolean(activeAddress) && !activeAddress.includes('unavailable');
+
   useEffect(() => {
-    if (!activeAddress || activeAddress.includes('unavailable')) {
+    if (!hasValidAddress) {
       setQrDataUrl('');
       return;
     }
@@ -57,18 +60,24 @@ export const ReceiveSheet: React.FC<ReceiveSheetProps> = ({
     })
       .then((url) => setQrDataUrl(url))
       .catch(() => setQrDataUrl(''));
-  }, [activeAddress]);
+  }, [activeAddress, hasValidAddress]);
 
   const handleCopy = () => {
-    if (!activeAddress) return;
-    navigator.clipboard?.writeText(activeAddress);
+    if (!hasValidAddress) {
+      onToast('No compatible address on this watch-only wallet');
+      return;
+    }
+    navigator.clipboard?.writeText(activeAddress).catch(() => {});
     setCopied(true);
     onToast('Address copied to clipboard');
     setTimeout(() => setCopied(false), 1800);
   };
 
   const handleShare = async () => {
-    if (!activeAddress) return;
+    if (!hasValidAddress) {
+      onToast('No compatible address on this watch-only wallet');
+      return;
+    }
     if (navigator.share) {
       try {
         await navigator.share({
@@ -302,8 +311,9 @@ export const ReceiveSheet: React.FC<ReceiveSheetProps> = ({
           </div>
 
           <button
+            disabled={!hasValidAddress}
             onClick={handleCopy}
-            className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1B76FF] hover:text-[#155CC9] transition-colors py-1.5 px-3 rounded-lg"
+            className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1B76FF] hover:text-[#155CC9] disabled:text-slate-400 disabled:cursor-not-allowed transition-colors py-1.5 px-3 rounded-lg"
           >
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             <span>{copied ? 'Copied!' : 'Copy Address'}</span>
@@ -312,8 +322,9 @@ export const ReceiveSheet: React.FC<ReceiveSheetProps> = ({
 
         <div className="mt-auto pt-6 pb-2">
           <button
+            disabled={!hasValidAddress}
             onClick={handleShare}
-            className="w-full h-[52px] bg-[#1B76FF] hover:bg-[#1665DE] text-white font-semibold rounded-2xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-[#1B76FF]/20"
+            className="w-full h-[52px] bg-[#1B76FF] hover:bg-[#1665DE] disabled:bg-[#1C1F2A] disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold rounded-2xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-[#1B76FF]/20"
           >
             <Share2 className="w-4 h-4" />
             <span>Share QR code</span>

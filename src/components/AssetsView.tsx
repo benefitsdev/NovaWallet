@@ -43,6 +43,8 @@ interface AssetsViewProps {
   onOpenTokenDetail: (token: NovaToken) => void;
   onOpenManageTokens: () => void;
   onOpenHalvingLearnMore: () => void;
+  onSyncMainnet?: () => void;
+  isSyncingMainnet?: boolean;
 }
 
 export const AssetsView: React.FC<AssetsViewProps> = ({
@@ -63,6 +65,8 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
   onOpenTokenDetail,
   onOpenManageTokens,
   onOpenHalvingLearnMore,
+  onSyncMainnet,
+  isSyncingMainnet = false,
 }) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -141,13 +145,24 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
     <div className="space-y-4 pb-6">
       {/* Top Wallet Header */}
       <div className="flex items-center justify-between pt-1">
-        <button
-          onClick={onOpenWalletConnect}
-          title="WalletConnect"
-          className="w-10 h-10 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 flex items-center justify-center text-[#93A3C4] hover:text-white transition-colors"
-        >
-          <ScanLine className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onOpenWalletConnect}
+            title="WalletConnect"
+            className="w-10 h-10 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 flex items-center justify-center text-[#93A3C4] hover:text-white transition-colors"
+          >
+            <ScanLine className="w-4 h-4" />
+          </button>
+          {onSyncMainnet && (
+            <button
+              disabled={isSyncingMainnet}
+              onClick={onSyncMainnet}
+              className="px-3 py-2 rounded-xl bg-[#1B76FF]/15 hover:bg-[#1B76FF]/25 border border-[#1B76FF]/30 text-xs font-semibold text-[#38BDF8] disabled:opacity-50 transition-colors"
+            >
+              {isSyncingMainnet ? 'Syncing Mainnet...' : 'Sync Mainnet'}
+            </button>
+          )}
+        </div>
 
         <button
           onClick={onOpenWalletSwitcher}
@@ -403,118 +418,150 @@ export const AssetsView: React.FC<AssetsViewProps> = ({
         {/* View 1: Flat Tokens List */}
         {!groupByNetworks && (
           <div className="space-y-2">
-            {filteredTokens.map((token) => {
-              const totalBal = token.holdings.reduce((s, h) => s + h.balance, 0);
-              const totalVal = totalBal * token.priceUsd;
-              const isPos = token.change24h >= 0;
-              return (
-                <button
-                  key={token.symbol}
-                  onClick={() => onOpenTokenDetail(token)}
-                  className="w-full bg-[#131726]/85 hover:bg-[#191F33] border border-white/[0.06] rounded-2xl px-3.5 py-3 flex items-center justify-between transition-colors text-left"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <ChainTokenIcon symbolOrId={token.symbol} size={38} />
-                    <div className="min-w-0">
-                      <div className="text-[15px] font-semibold text-white truncate">
-                        {token.symbol}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[12px] tabular-nums">
-                        <span className="text-slate-400">
-                          {formatPrice(token.priceUsd)}
-                        </span>
-                        <span
-                          className={
-                            isPos ? 'text-emerald-400 font-medium' : 'text-rose-400 font-medium'
-                          }
-                        >
-                          {isPos ? '+' : ''}
-                          {token.change24h}%
-                        </span>
+            {filteredTokens.length === 0 ? (
+              <div className="bg-[#131726]/85 border border-white/[0.06] rounded-2xl p-6 text-center space-y-2">
+                <div className="text-sm text-slate-300">
+                  No tokens matching &ldquo;{searchQuery}&rdquo;
+                </div>
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="text-xs font-semibold text-[#38BDF8] hover:text-white"
+                  >
+                    Clear search
+                  </button>
+                )}
+              </div>
+            ) : (
+              filteredTokens.map((token) => {
+                const totalBal = token.holdings.reduce((s, h) => s + h.balance, 0);
+                const totalVal = totalBal * token.priceUsd;
+                const isPos = token.change24h >= 0;
+                return (
+                  <button
+                    key={token.symbol}
+                    onClick={() => onOpenTokenDetail(token)}
+                    className="w-full bg-[#131726]/85 hover:bg-[#191F33] border border-white/[0.06] rounded-2xl px-3.5 py-3 flex items-center justify-between transition-colors text-left"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ChainTokenIcon symbolOrId={token.symbol} size={38} />
+                      <div className="min-w-0">
+                        <div className="text-[15px] font-semibold text-white truncate">
+                          {token.symbol}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[12px] tabular-nums">
+                          <span className="text-slate-400">
+                            {formatPrice(token.priceUsd)}
+                          </span>
+                          <span
+                            className={
+                              isPos ? 'text-emerald-400 font-medium' : 'text-rose-400 font-medium'
+                            }
+                          >
+                            {isPos ? '+' : ''}
+                            {token.change24h}%
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="text-right tabular-nums shrink-0 pl-2">
-                    <div className="text-[15px] font-semibold text-white">
-                      {hideBalances ? '••••' : formatTokenAmount(totalBal)}
+                    <div className="text-right tabular-nums shrink-0 pl-2">
+                      <div className="text-[15px] font-semibold text-white">
+                        {hideBalances ? '••••' : formatTokenAmount(totalBal)}
+                      </div>
+                      <div className="text-[12px] text-slate-400">
+                        {hideBalances ? '••••' : formatUsd(totalVal)}
+                      </div>
                     </div>
-                    <div className="text-[12px] text-slate-400">
-                      {hideBalances ? '••••' : formatUsd(totalVal)}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })
+            )}
           </div>
         )}
 
         {/* View 2: Grouped By Networks */}
         {groupByNetworks && (
           <div className="space-y-3">
-            {groupedByNetwork.map((group) => (
-              <div
-                key={group.networkId}
-                className="bg-[#131726]/85 border border-white/[0.06] rounded-2xl p-3 space-y-2.5"
-              >
-                <div className="flex items-center justify-between px-1">
-                  <div className="flex items-center gap-2">
-                    <ChainTokenIcon symbolOrId={group.networkId} size={22} />
-                    <span className="text-[11px] font-semibold tracking-wider text-slate-300 uppercase">
-                      {group.networkName}
+            {groupedByNetwork.length === 0 ? (
+              <div className="bg-[#131726]/85 border border-white/[0.06] rounded-2xl p-6 text-center space-y-2">
+                <div className="text-sm text-slate-300">
+                  No network holdings matching &ldquo;{searchQuery}&rdquo;
+                </div>
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="text-xs font-semibold text-[#38BDF8] hover:text-white"
+                  >
+                    Clear search
+                  </button>
+                )}
+              </div>
+            ) : (
+              groupedByNetwork.map((group) => (
+                <div
+                  key={group.networkId}
+                  className="bg-[#131726]/85 border border-white/[0.06] rounded-2xl p-3 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center gap-2">
+                      <ChainTokenIcon symbolOrId={group.networkId} size={22} />
+                      <span className="text-[11px] font-semibold tracking-wider text-slate-300 uppercase">
+                        {group.networkName}
+                      </span>
+                    </div>
+                    <span className="text-[13px] font-semibold text-slate-200 tabular-nums">
+                      {hideBalances ? '••••' : formatUsd(group.totalUsd)}
                     </span>
                   </div>
-                  <span className="text-[13px] font-semibold text-slate-200 tabular-nums">
-                    {hideBalances ? '••••' : formatUsd(group.totalUsd)}
-                  </span>
-                </div>
 
-                <div className="space-y-1.5">
-                  {group.items.map((item, idx) => {
-                    const isPos = item.token.change24h >= 0;
-                    return (
-                      <button
-                        key={`${group.networkId}-${item.token.symbol}-${idx}`}
-                        onClick={() => onOpenTokenDetail(item.token)}
-                        className="w-full hover:bg-white/[0.04] rounded-xl px-1.5 py-2 flex items-center justify-between transition-colors text-left"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <ChainTokenIcon symbolOrId={item.token.symbol} size={34} />
-                          <div className="min-w-0">
-                            <div className="text-[14px] font-semibold text-white truncate">
-                              {item.label || item.token.symbol}
+                  <div className="space-y-1.5">
+                    {group.items.map((item, idx) => {
+                      const isPos = item.token.change24h >= 0;
+                      return (
+                        <button
+                          key={`${group.networkId}-${item.token.symbol}-${idx}`}
+                          onClick={() => onOpenTokenDetail(item.token)}
+                          className="w-full hover:bg-white/[0.04] rounded-xl px-1.5 py-2 flex items-center justify-between transition-colors text-left"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <ChainTokenIcon symbolOrId={item.token.symbol} size={34} />
+                            <div className="min-w-0">
+                              <div className="text-[14px] font-semibold text-white truncate">
+                                {item.label || item.token.symbol}
+                              </div>
+                              <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
+                                <span className="text-slate-400">
+                                  {formatPrice(item.token.priceUsd)}
+                                </span>
+                                <span
+                                  className={
+                                    isPos
+                                      ? 'text-emerald-400 font-medium'
+                                      : 'text-rose-400 font-medium'
+                                  }
+                                >
+                                  {isPos ? '+' : ''}
+                                  {item.token.change24h}%
+                                </span>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
-                              <span className="text-slate-400">
-                                {formatPrice(item.token.priceUsd)}
-                              </span>
-                              <span
-                                className={
-                                  isPos
-                                    ? 'text-emerald-400 font-medium'
-                                    : 'text-rose-400 font-medium'
-                                }
-                              >
-                                {isPos ? '+' : ''}
-                                {item.token.change24h}%
-                              </span>
+                          </div>
+                          <div className="text-right tabular-nums shrink-0 pl-2">
+                            <div className="text-[14px] font-semibold text-white">
+                              {hideBalances ? '••••' : formatTokenAmount(item.balance)}
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              {hideBalances ? '••••' : formatUsd(item.usd)}
                             </div>
                           </div>
-                        </div>
-                        <div className="text-right tabular-nums shrink-0 pl-2">
-                          <div className="text-[14px] font-semibold text-white">
-                            {hideBalances ? '••••' : formatTokenAmount(item.balance)}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {hideBalances ? '••••' : formatUsd(item.usd)}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         )}
 

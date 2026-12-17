@@ -18,6 +18,7 @@ import { ChainTokenIcon, NovaAvatarBadge } from './ChainIcons';
 interface VoteViewProps {
   tokens: NovaToken[];
   referenda: ReferendumItem[];
+  watchOnly?: boolean;
   onVoteReferendum: (refId: number, choice: 'Aye' | 'Nay' | 'Abstain') => void;
   onOpenWalletSwitcher: () => void;
 }
@@ -25,6 +26,7 @@ interface VoteViewProps {
 export const VoteView: React.FC<VoteViewProps> = ({
   tokens,
   referenda,
+  watchOnly = false,
   onVoteReferendum,
   onOpenWalletSwitcher,
 }) => {
@@ -68,7 +70,9 @@ export const VoteView: React.FC<VoteViewProps> = ({
     });
   }, [referenda, selectedNetId, statusFilter, searchQuery]);
 
-  const completedCount = selectedNetId === 'bifrost-kusama' ? 154 : filteredReferenda.length;
+  const isFiltering = statusFilter !== 'All' || searchQuery.trim().length > 0;
+  const completedCount =
+    selectedNetId === 'bifrost-kusama' && !isFiltering ? 154 : filteredReferenda.length;
 
   return (
     <div className="space-y-5 pb-6">
@@ -166,13 +170,27 @@ export const VoteView: React.FC<VoteViewProps> = ({
               />
             )}
 
-            <div className="flex items-center gap-2 text-[14px]">
-              <span className="font-semibold text-white">
-                {statusFilter === 'DECIDING' ? 'Ongoing' : 'Completed'}
-              </span>
-              <span className="bg-white/[0.1] text-slate-300 text-xs font-semibold px-2 py-0.5 rounded-md tabular-nums">
-                {statusFilter === 'DECIDING' ? filteredReferenda.length : completedCount}
-              </span>
+            <div className="flex items-center justify-between text-[14px]">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-white">
+                  {statusFilter === 'DECIDING'
+                    ? 'Ongoing'
+                    : statusFilter === 'EXECUTED'
+                    ? 'Executed'
+                    : 'Completed'}
+                </span>
+                <span className="bg-white/[0.1] text-slate-300 text-xs font-semibold px-2 py-0.5 rounded-md tabular-nums">
+                  {completedCount}
+                </span>
+              </div>
+              {statusFilter !== 'All' && (
+                <button
+                  onClick={() => setStatusFilter('All')}
+                  className="text-xs text-[#38BDF8] hover:text-white font-semibold"
+                >
+                  Filter: {statusFilter} ×
+                </button>
+              )}
             </div>
 
             {/* Referenda Cards */}
@@ -364,15 +382,23 @@ export const VoteView: React.FC<VoteViewProps> = ({
               </div>
             </div>
 
+            {watchOnly && (
+              <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-400/20 rounded-xl px-3 py-2 text-center">
+                Watch-only wallets cannot sign OpenGov votes
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-2 pt-1">
               {(['Aye', 'Nay', 'Abstain'] as const).map((choice) => (
                 <button
                   key={choice}
+                  disabled={watchOnly}
                   onClick={() => {
+                    if (watchOnly) return;
                     onVoteReferendum(activeRef.id, choice);
                     setActiveRef(null);
                   }}
-                  className={`py-3 rounded-xl font-semibold text-sm transition-colors ${
+                  className={`py-3 rounded-xl font-semibold text-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
                     choice === 'Aye'
                       ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30'
                       : choice === 'Nay'

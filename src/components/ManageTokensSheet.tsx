@@ -337,22 +337,32 @@ export const ManageTokensSheet: React.FC<ManageTokensSheetProps> = ({
             </button>
           </div>
 
-          {/* Default Group */}
-          <div>
-            <div className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase mb-1">
-              DEFAULT
+          {filteredTokens.length === 0 ? (
+            <div className="py-8 text-center text-sm text-slate-400">
+              No tokens matching &ldquo;{search}&rdquo;
             </div>
-            <div>{defaultTokens.map(renderTokenRow)}</div>
-          </div>
+          ) : (
+            <>
+              {/* Default Group */}
+              {defaultTokens.length > 0 && (
+                <div>
+                  <div className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase mb-1">
+                    DEFAULT
+                  </div>
+                  <div>{defaultTokens.map(renderTokenRow)}</div>
+                </div>
+              )}
 
-          {/* Others Group */}
-          {otherTokens.length > 0 && (
-            <div>
-              <div className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase mb-1">
-                OTHERS
-              </div>
-              <div>{otherTokens.map(renderTokenRow)}</div>
-            </div>
+              {/* Others Group */}
+              {otherTokens.length > 0 && (
+                <div>
+                  <div className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase mb-1">
+                    OTHERS
+                  </div>
+                  <div>{otherTokens.map(renderTokenRow)}</div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

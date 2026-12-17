@@ -66,7 +66,7 @@ export const WalletSwitcherModal: React.FC<WalletSwitcherModalProps> = ({
 
   const copyAddr = (value: string, label: string) => {
     if (!value || value.includes('unavailable')) return;
-    navigator.clipboard?.writeText(value);
+    navigator.clipboard?.writeText(value).catch(() => {});
     setCopiedKey(label);
     onToast(`${label} copied`);
     setTimeout(() => setCopiedKey(null), 1600);

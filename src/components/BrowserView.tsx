@@ -129,7 +129,7 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
       </div>
 
       {/* Popular Section */}
-      {popularDApps.length > 0 && (
+      {activeCategory === 'All' && !search.trim() && popularDApps.length > 0 && (
         <div className="space-y-2.5">
           <h2 className="text-[18px] font-bold text-white">Popular</h2>
           <div className="space-y-2">
@@ -157,14 +157,44 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
         </div>
       )}
 
-      {/* Staking Section */}
-      {stakingDApps.length > 0 && (
+      {/* Staking Section (default view) or Filtered Results (category / search) */}
+      {activeCategory === 'All' && !search.trim() ? (
+        stakingDApps.length > 0 && (
+          <div className="space-y-2.5">
+            <h2 className="text-[18px] font-bold text-white">Staking</h2>
+            <div className="space-y-2">
+              {stakingDApps.map((app) => (
+                <button
+                  key={`stake-${app.id}`}
+                  onClick={() => setSelectedDApp(app)}
+                  className="w-full bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.06] rounded-2xl p-3 flex items-center justify-between text-left transition-colors"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-11 h-11 rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0">
+                      <ChainTokenIcon symbolOrId={app.iconKey} size={28} />
+                    </div>
+                    <div>
+                      <div className="text-[15px] font-semibold text-white">
+                        {app.name}
+                      </div>
+                      <div className="text-[12px] text-slate-400">{app.subtitle}</div>
+                    </div>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-slate-500" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      ) : filtered.length > 0 ? (
         <div className="space-y-2.5">
-          <h2 className="text-[18px] font-bold text-white">Staking</h2>
+          <h2 className="text-[18px] font-bold text-white">
+            {activeCategory !== 'All' ? activeCategory : 'Results'}
+          </h2>
           <div className="space-y-2">
-            {stakingDApps.map((app) => (
+            {filtered.map((app) => (
               <button
-                key={`stake-${app.id}`}
+                key={`filtered-${app.id}`}
                 onClick={() => setSelectedDApp(app)}
                 className="w-full bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.06] rounded-2xl p-3 flex items-center justify-between text-left transition-colors"
               >
@@ -183,6 +213,19 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
               </button>
             ))}
           </div>
+        </div>
+      ) : (
+        <div className="bg-white/[0.04] border border-white/[0.06] rounded-2xl p-6 text-center space-y-2">
+          <div className="text-sm text-slate-300">No dApps match your filter.</div>
+          <button
+            onClick={() => {
+              setSearch('');
+              setActiveCategory('All');
+            }}
+            className="text-xs font-semibold text-[#38BDF8] hover:text-white"
+          >
+            Reset search &amp; filters
+          </button>
         </div>
       )}
 
@@ -211,24 +254,20 @@ export const BrowserView: React.FC<BrowserViewProps> = ({
                 <span className="text-slate-400">Active Profile</span>
                 <span className="text-white font-semibold">{wallet.name}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Kusama (SS58)</span>
-                <span className="text-slate-200 font-mono">
-                  {truncateAddress(formatAddressForChain(wallet, 'substrate', 2))}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Polkadot (SS58)</span>
-                <span className="text-slate-200 font-mono">
-                  {truncateAddress(formatAddressForChain(wallet, 'substrate', 0))}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">EVM Account</span>
-                <span className="text-slate-200 font-mono">
-                  {truncateAddress(formatAddressForChain(wallet, 'evm', 0))}
-                </span>
-              </div>
+              {[
+                { label: 'Kusama (SS58)', addr: formatAddressForChain(wallet, 'substrate', 2) },
+                { label: 'Polkadot (SS58)', addr: formatAddressForChain(wallet, 'substrate', 0) },
+                { label: 'EVM Account', addr: formatAddressForChain(wallet, 'evm', 0) },
+              ].map((row) => (
+                <div key={row.label} className="flex justify-between">
+                  <span className="text-slate-400">{row.label}</span>
+                  <span className="text-slate-200 font-mono">
+                    {row.addr.includes('unavailable')
+                      ? 'Not linked'
+                      : truncateAddress(row.addr)}
+                  </span>
+                </div>
+              ))}
             </div>
 
             <button

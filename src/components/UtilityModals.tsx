@@ -27,9 +27,10 @@ import { ChainTokenIcon, HalvingDialGraphic } from './ChainIcons';
 export const SwapModal: React.FC<{
   tokens: NovaToken[];
   initialPaySymbol?: string;
+  watchOnly?: boolean;
   onSwap: (fromSymbol: string, toSymbol: string, payAmount: number, receiveAmount: number) => void;
   onClose: () => void;
-}> = ({ tokens, initialPaySymbol, onSwap, onClose }) => {
+}> = ({ tokens, initialPaySymbol, watchOnly = false, onSwap, onClose }) => {
   const swappable = useMemo(
     () => tokens.filter((t) => t.enabled && t.priceUsd > 0),
     [tokens]
@@ -55,7 +56,11 @@ export const SwapModal: React.FC<{
       ? (payAmount * payToken.priceUsd * 0.997) / receiveToken.priceUsd
       : 0;
 
-  const canSwap = payAmount > 0 && payAmount <= available && payToken?.symbol !== receiveToken?.symbol;
+  const canSwap =
+    !watchOnly &&
+    payAmount > 0 &&
+    payAmount <= available &&
+    payToken?.symbol !== receiveToken?.symbol;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -157,7 +162,9 @@ export const SwapModal: React.FC<{
           }}
           className="w-full h-[50px] bg-[#1B76FF] hover:bg-[#1563DB] disabled:bg-[#1A1D28] disabled:text-slate-500 text-white font-semibold rounded-2xl text-sm transition-colors"
         >
-          {payAmount > available
+          {watchOnly
+            ? 'Watch-only wallet cannot sign'
+            : payAmount > available
             ? 'Insufficient transferable balance'
             : payAmount <= 0
             ? 'Enter swap amount'
@@ -172,6 +179,7 @@ export const SwapModal: React.FC<{
 export const UtilityActionModal: React.FC<{
   mode: 'buy' | 'gift' | 'debit' | 'halving';
   tokens: NovaToken[];
+  watchOnly?: boolean;
   onClose: () => void;
   onSimulateBuy: (symbol: string, usdAmount: number) => void;
   onCreateGift: (symbol: string, amount: number) => void;
@@ -180,6 +188,7 @@ export const UtilityActionModal: React.FC<{
 }> = ({
   mode,
   tokens,
+  watchOnly = false,
   onClose,
   onSimulateBuy,
   onCreateGift,
@@ -310,7 +319,7 @@ export const UtilityActionModal: React.FC<{
               </div>
               <button
                 onClick={() => {
-                  navigator.clipboard?.writeText(generatedGiftCode);
+                  navigator.clipboard?.writeText(generatedGiftCode).catch(() => {});
                   onToast('Gift link copied');
                 }}
                 className="w-full h-[48px] bg-[#1B76FF] hover:bg-[#1563DB] text-white font-semibold rounded-2xl text-sm flex items-center justify-center gap-2"
@@ -354,8 +363,9 @@ export const UtilityActionModal: React.FC<{
                 />
               </div>
               <button
-                disabled={amt <= 0 || amt > available}
+                disabled={watchOnly || amt <= 0 || amt > available}
                 onClick={() => {
+                  if (watchOnly) return;
                   onCreateGift(giftToken, amt);
                   setGeneratedGiftCode(
                     `https://novawallet.app/gift#token=${giftToken}&amt=${amt}&code=${Math.random()
@@ -366,7 +376,7 @@ export const UtilityActionModal: React.FC<{
                 }}
                 className="w-full h-[48px] bg-[#1B76FF] hover:bg-[#1563DB] disabled:bg-[#1A1D28] disabled:text-slate-500 text-white font-semibold rounded-2xl text-sm transition-colors"
               >
-                Wrap Gift Voucher
+                {watchOnly ? 'Watch-only wallet cannot sign' : 'Wrap Gift Voucher'}
               </button>
             </div>
           )}
@@ -583,7 +593,7 @@ export const TxDetailModal: React.FC<{
             <span className="text-slate-400 shrink-0">Extrinsic Hash</span>
             <button
               onClick={() => {
-                navigator.clipboard?.writeText(tx.extrinsicHash);
+                navigator.clipboard?.writeText(tx.extrinsicHash).catch(() => {});
                 setCopied(true);
                 onToast('Extrinsic hash copied');
                 setTimeout(() => setCopied(false), 1600);

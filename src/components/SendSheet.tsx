@@ -333,18 +333,23 @@ export const SendSheet: React.FC<SendSheetProps> = ({
                       activeDestNetwork?.type || 'substrate',
                       activeDestNetwork?.ss58Prefix || 2
                     );
+                    const unavailable = !addr || addr.includes('unavailable');
                     return (
                       <button
                         key={w.id}
+                        disabled={unavailable}
                         onClick={() => {
+                          if (unavailable) return;
                           setRecipient(addr);
                           setShowYourWallets(false);
                         }}
-                        className="w-full text-left px-3 py-2 rounded-xl hover:bg-white/10 transition-colors"
+                        className={`w-full text-left px-3 py-2 rounded-xl transition-colors ${
+                          unavailable ? 'opacity-45 cursor-not-allowed' : 'hover:bg-white/10'
+                        }`}
                       >
                         <div className="text-xs font-semibold text-white">{w.name}</div>
                         <div className="text-[11px] font-mono text-slate-400">
-                          {truncateAddress(addr)}
+                          {unavailable ? 'No address for this network' : truncateAddress(addr)}
                         </div>
                       </button>
                     );
@@ -369,7 +374,9 @@ export const SendSheet: React.FC<SendSheetProps> = ({
                   activeDestNetwork?.type || 'substrate',
                   activeDestNetwork?.ss58Prefix || 2
                 );
-                setRecipient(selfAddr);
+                if (selfAddr && !selfAddr.includes('unavailable')) {
+                  setRecipient(selfAddr);
+                }
               }}
               title="Fill active wallet address"
               className="w-9 h-9 rounded-xl bg-[#1B76FF]/15 text-[#38BDF8] hover:bg-[#1B76FF]/25 flex items-center justify-center shrink-0"
